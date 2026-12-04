@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat Wrapped</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#1d0b2e;--fg:#fff7e8;--ac:#c6ff3d;--mu:#cbb6e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Bricolage Grotesque",system-ui,sans-serif;overflow:hidden}
+#up{height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:520px;margin:0 auto;padding:24px}
+h1{font-size:clamp(44px,12vw,72px);line-height:.95;margin:0;font-weight:800;letter-spacing:-.03em}
+p{margin:0;color:var(--mu);line-height:1.45}
+.drop{border:2px dashed var(--mu);border-radius:20px;padding:28px;text-align:center;cursor:pointer;color:var(--fg)}
+.drop:hover,.drop:focus-visible{border-color:var(--ac);outline:none}
+label{display:flex;gap:10px;align-items:center;color:var(--mu)}
+select,button{font:inherit;border-radius:12px;border:0;padding:10px 14px}
+select{background:#3a1b57;color:var(--fg)}
+button{background:var(--ac);color:#1d0b2e;font-weight:800;cursor:pointer}
+button:focus-visible{outline:3px solid var(--fg)}
+#err{color:#ff9b8a;min-height:1.2em}
+#st{display:none;height:100%;position:relative;user-select:none}
+#bars{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;gap:4px;z-index:3}
+#bars i{flex:1;height:4px;border-radius:2px;background:rgba(0,0,0,.25)}
+#bars i.on{background:#fff}
+.sl{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:96px max(28px,calc((100% - 560px)/2)) 64px;color:#fff;animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sl{animation:none}}
+.sl .k{font-size:20px;opacity:.85;margin-bottom:8px}
+.sl .b{font-size:64px;font-weight:800;line-height:1.02;letter-spacing:-.02em;overflow-wrap:normal;word-break:normal;hyphens:none}
+.sl .t{font-size:22px;line-height:1.35;margin-top:14px;overflow-wrap:break-word}
+.sl .c{font-size:18px;margin-top:22px;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.22);width:fit-content;max-width:100%;line-height:1.4;overflow-wrap:break-word}
+.sl ul{list-style:none;margin:16px 0 0;padding:0;font-size:22px;line-height:1.5}
+.sl li b{font-weight:800}
+.hit{position:absolute;top:0;bottom:0;z-index:2;cursor:pointer}
+#h1{left:0;width:35%}#h2{right:0;width:65%}
+.sl button{align-self:flex-start;margin-top:22px;background:#fff;position:relative;z-index:4}
+#mk{position:fixed;top:calc(env(safe-area-inset-top,0px) + 22px);right:12px;z-index:6;display:flex;align-items:center;gap:9px;text-decoration:none;color:#fff;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);padding:4px 14px 4px 4px;border-radius:999px;font-weight:800;font-size:15px;line-height:1.15;border:2px solid var(--ac)}
+#mk img{width:44px;height:44px;border-radius:50%;object-fit:cover;display:block}
+#mk small{display:block;font-weight:500;font-size:11px;opacity:.85}
+#mk:focus-visible,#wm:focus-visible{outline:3px solid #fff}
+#wm{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:0;right:0;text-align:center;z-index:6;font-size:13px;pointer-events:none}
+#wm a{pointer-events:auto;color:#fff;background:rgba(0,0,0,.45);padding:5px 12px;border-radius:999px;text-decoration:none;font-weight:500}
+</style>
+</head>
+<body>
+<div id="up">
+  <h1>Chat Wrapped</h1>
+  <p>Drop in an exported WhatsApp chat and get a Wrapped for this year. It all runs in your browser. Nothing is uploaded.</p>
+  <div class="drop" id="drop" tabindex="0" role="button">Choose your exported chat (.txt or .zip)</div>
+  <input id="f" type="file" accept=".txt,.zip" hidden>
+  <label id="yl" style="display:none">Year <select id="yr"></select><button id="go">Show my Wrapped</button></label>
+  <div id="err" role="alert"></div>
+  <p>In WhatsApp: open a chat, tap its name, then Export chat, then Without media.</p>
+</div>
+<div id="st"><div id="bars"></div><div class="hit" id="h1"></div><div class="hit" id="h2"></div><div id="sl"></div></div>
+<a id="mk" href="https://x.com/xMAH0RAGA" target="_blank" rel="noopener noreferrer" aria-label="Follow xMAH0RAGA on X"><img src="data:image/jpeg;base64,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" alt="xMAH0RAGA profile picture"><span>Follow me on X<small>made by xMAH0RAGA</small></span></a>
+<div id="wm"><a href="https://x.com/xMAH0RAGA" target="_blank" rel="noopener noreferrer">Made by xMAH0RAGA</a></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ALL=[],slides=[],idx=0;
+
+$('drop').onclick=()=>$('f').click();
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('f').click()}};
+$('drop').ondragover=e=>e.preventDefault();
+$('drop').ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+$('f').onchange=e=>load(e.target.files[0]);
+$('go').onclick=()=>run(+$('yr').value);
+
+async function load(file){
+  $('err').textContent='';
+  if(!file)return;
+  try{
+    let text;
+    if(/\.zip$/i.test(file.name)){
+      const z=await JSZip.loadAsync(file);
+      const e=Object.values(z.files).find(x=>/\.txt$/i.test(x.name));
+      if(!e)throw new Error('No .txt file found inside that zip.');
+      text=await e.async('string');
+    }else text=await file.text();
+    ALL=parse(text);
+    if(ALL.length<5)throw new Error("Couldn't read messages from that file. Make sure it's a WhatsApp chat export.");
+    const ys=[...new Set(ALL.map(m=>m.t.getFullYear()))].sort((a,b)=>b-a);
+    const cur=new Date().getFullYear();
+    $('yr').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');
+    $('yr').value=ys.includes(cur)?cur:ys[0];
+    $('yl').style.display='flex';
+    $('drop').textContent='Loaded '+file.name;
+  }catch(e){$('err').textContent=e.message}
+}
+
+function parse(txt){
+  txt=txt.replace(/[\u200e\u200f\u202f\u00a0]/g,' ');
+  const re=/^\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPp]\.?[Mm]\.?)?\]?\s*(?:-\s+)?([^:\n]{1,40}?):\s([\s\S]*)$/;
+  const raw=[];
+  for(const line of txt.split(/\r?\n/)){
+    const m=line.match(re);
+    if(m)raw.push({a:+m[1],b:+m[2],y:+m[3],h:+m[4],mi:+m[5],ap:m[7],s:m[8].trim(),m:m[9]});
+    else if(raw.length&&line.trim())raw[raw.length-1].m+='\n'+line;
+  }
+  const monthFirst=raw.some(r=>r.b>12&&r.a<=12)&&!raw.some(r=>r.a>12);
+  return raw.map(r=>{
+    let d=monthFirst?r.b:r.a,mo=monthFirst?r.a:r.b,y=r.y<100?2000+r.y:r.y,h=r.h;
+    if(r.ap){const p=/p/i.test(r.ap);if(p&&h<12)h+=12;if(!p&&h===12)h=0}
+    return{t:new Date(y,mo-1,d,h,r.mi),s:r.s,m:r.m};
+  }).filter(r=>!isNaN(r.t)).sort((a,b)=>a.t-b.t);
+}
+
+const med=a=>{if(!a.length)return null;a=[...a].sort((x,y)=>x-y);return a[a.length>>1]};
+const fmtT=s=>s<90?Math.round(s)+' sec':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' hrs';
+const hr=h=>(h%12||12)+(h<12?' AM':' PM');
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const ranked=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+const STOP=new Set('the and you that for are but not with have this was your from they just what will can all its out get got has had how who when there then than them like one now too yes yeah okay well about would could should been were did does dont don im ive its thats going know see also really more some very much want need into over only back still here come make time good lol omg media omitted deleted message null image video audio sticker gif'.split(' '));
+
+function run(year){
+  const msgs=ALL.filter(m=>m.t.getFullYear()===year);
+  if(!msgs.length){$('err').textContent=`No messages from ${year} in this chat.`;return}
+  const cnt={},start={},night={},laugh={},ok={},dbl={},media={},words={},emo={},rep={};
+  const hours=Array(24).fill(0),months=Array(12).fill(0),days=new Set();
+  let prev=null,maxGap=0,gapWho='',gapDays=0;
+  for(const m of msgs){
+    const s=m.s,isMedia=/^<Media omitted>/.test(m.m);
+    cnt[s]=(cnt[s]||0)+1;hours[m.t.getHours()]++;months[m.t.getMonth()]++;
+    days.add(m.t.getFullYear()+'-'+m.t.getMonth()+'-'+m.t.getDate());
+    if(m.t.getHours()<5)night[s]=(night[s]||0)+1;
+    if(isMedia){media[s]=(media[s]||0)+1}
+    else{
+      const low=m.m.toLowerCase();
+      if(/\b(ha){2,}|lol|lmao|rofl|😂|🤣/.test(low))laugh[s]=(laugh[s]||0)+1;
+      if(/^(ok|okay|k|kk|okk)[.!]*$/.test(low.trim()))ok[s]=(ok[s]||0)+1;
+      for(const w of low.match(/[a-z']{3,}/g)||[])if(!STOP.has(w))words[w]=(words[w]||0)+1;
+      for(const e of m.m.match(/\p{Extended_Pictographic}/gu)||[])emo[e]=(emo[e]||0)+1;
+    }
+    if(prev){
+      const gap=(m.t-prev.t)/1000;
+      if(gap>6*3600)start[s]=(start[s]||0)+1;
+      if(gap/86400>maxGap){maxGap=gap/86400;gapWho=s}
+      if(prev.s===s&&gap<300)dbl[s]=(dbl[s]||0)+1;
+      if(prev.s!==s&&gap<86400)(rep[s]=rep[s]||[]).push(gap);
+    }else start[s]=1;
+    prev=m;
+  }
+  // streak
+  const ds=[...days].map(k=>{const [y,mo,d]=k.split('-');return new Date(y,mo,d).getTime()}).sort((a,b)=>a-b);
+  let best=1,cur=1;
+  for(let i=1;i<ds.length;i++){cur=Math.round((ds[i]-ds[i-1])/864e5)===1?cur+1:1;best=Math.max(best,cur)}
+  const N=msgs.length,names=ranked(cnt),top=names[0],low=names[names.length-1];
+  const share=Math.round(top[1]/N*100);
+  const pick=(o)=>{const r=ranked(o);return r.length?r[0]:null};
+  const pH=hours.indexOf(Math.max(...hours)),pM=months.indexOf(Math.max(...months));
+  const meds=Object.entries(rep).filter(([,v])=>v.length>=3).map(([k,v])=>[k,med(v)]).sort((a,b)=>a[1]-b[1]);
+  const S=[];
+  S.push({c:['#ff3d7f','#7a1fff'],k:`Your ${year} Wrapped`,b:N.toLocaleString(),t:`messages across ${days.size} days with ${names.length>2?names.length+' people':esc(names.map(n=>n[0]).join(' and '))}.`,cap:N>5000?'Touch grass. Lovingly.':N>1000?'A healthy amount of typing. Mostly.':'Quality over quantity. Or you just got busy.'});
+  S.push({c:['#ff8a00','#e5195e'],k:'Chief talker',b:esc(top[0]),t:`sent ${share}% of all messages (${top[1].toLocaleString()}).`,cap:names.length<3?(share>60?'This is less a chat and more a podcast.':'Perfectly balanced. Suspiciously so.'):share>40?'Group chat main character. Nobody asked, everybody knows.':'Loud, but fair.'});
+  if(names.length>1)S.push({c:['#00b894','#0a3d62'],k:'Silent type',b:esc(low[0]),t:`only managed ${low[1].toLocaleString()} messages.`,cap:'Reads everything. Replies to nothing. A true professional.'});
+  const st=pick(start);
+  if(st&&names.length>1)S.push({c:['#3d5afe','#00e5ff'],k:'The one who breaks the silence',b:esc(st[0]),t:`started ${st[1]} conversations after a long quiet spell.`,cap:'Someone has to say hello first. It was always you.'});
+  if(meds.length>1){const f=meds[0],sl=meds[meds.length-1];S.push({c:['#fdcb6e','#e17055'],k:'Reply speed',b:fmtT(f[1]),t:`${esc(f[0])} usually replies fastest. ${esc(sl[0])} takes about ${fmtT(sl[1])}.`,cap:`${esc(sl[0])}: seen at 9:02, "will reply later", never replied.`})}
+  S.push({c:['#6c5ce7','#2d1b69'],k:'Peak chatting hour',b:hr(pH),t:`was your busiest time. ${MON[pM]} was your loudest month.`,cap:pH<5?'Nothing good happens at this hour. Except this chat.':pH<12?'Morning people. Concerning.':pH<18?'Chatting on company time. We see you.':'Evening gossip hours. Respectable.'});
+  const nt=pick(night);
+  if(nt)S.push({c:['#0f2027','#2c5364'],k:'2am philosopher',b:esc(nt[0]),t:`sent ${nt[1]} messages between midnight and 5 AM.`,cap:'Sleep is optional, apparently.'});
+  const lg=pick(laugh);
+  if(lg)S.push({c:['#f9ca24','#f0932b'],k:'Laughs the most',b:esc(lg[0]),t:`cracked up ${lg[1]} times in text.`,cap:'Half of those were definitely not that funny.'});
+  const ko=pick(ok);
+  if(ko&&ko[1]>2)S.push({c:['#636e72','#2d3436'],k:'Man of few words',b:esc(ko[0]),t:`sent "ok" and nothing else ${ko[1]} times.`,cap:'Reads like a hostage note, delivered with a thumbs up.'});
+  const db=pick(dbl);
+  if(db&&db[1]>5)S.push({c:['#e84393','#fd79a8'],k:'Double texter',b:esc(db[0]),t:`sent ${db[1]} follow-ups before anyone replied.`,cap:'Patience is a virtue. This is not it.'});
+  const tw=ranked(words).slice(0,5);
+  if(tw.length)S.push({c:['#00cec9','#0984e3'],k:'Words you wore out',b:esc(tw[0][0]),t:'Your top five:',list:tw.map(([w,n])=>`<b>${esc(w)}</b> ${n}x`),cap:'Your whole personality in five words.'});
+  const te=ranked(emo).slice(0,5);
+  if(te.length)S.push({c:['#ff7675','#d63031'],k:'Emoji of the year',b:te[0][0],t:`used ${te[0][1]} times. Runners-up:`,list:[te.slice(1).map(e=>e[0]+' '+e[1]).join('  ')||'No one came close.'],cap:te[0][0]==='😂'?'Everything is funny. Nothing is funny.':'Say what you feel. Preferably in a picture.'});
+  S.push({c:['#a29bfe','#341f97'],k:'Longest streak',b:best+' days',t:`of messaging in a row. The biggest silence lasted ${Math.round(maxGap)} days, broken by ${esc(gapWho)}.`,cap:best>30?'This is either love or a serious problem.':best>7?'Consistent. Like a gym membership you actually use.':'Short bursts. Very mysterious.'});
+  const aw=[['The Main Character',top[0]],['The Ghost',low[0]],st&&['The Opener',st[0]],nt&&['The 2am Philosopher',nt[0]],lg&&['The Comedian',lg[0]],ko&&['Mr. "ok"',ko[0]],db&&['The Double Texter',db[0]]].filter(Boolean);
+  S.push({c:['#c6ff3d','#16a085'],k:`${year} awards`,b:'Roll call',t:'',list:aw.map(([a,n])=>`<b>${esc(a)}</b>: ${esc(n)}`),cap:'Screenshot this and send it to the group. Let the fighting begin.',last:true,dark:true});
+  slides=S;idx=0;$('up').style.display='none';$('st').style.display='block';
+  $('bars').innerHTML=S.map(()=>'<i></i>').join('');
+  show();
+}
+
+function fit(){
+  const b=document.querySelector('.sl .b');if(!b)return;
+  const lw=Math.max(1,...b.textContent.split(/\s+/).map(w=>[...w].length));
+  let z=Math.max(24,Math.min(104,b.clientWidth/(lw*0.72)));
+  b.style.fontSize=z+'px';
+  while(b.scrollWidth>b.clientWidth+1&&z>20){z-=2;b.style.fontSize=z+'px'}
+}
+addEventListener('resize',fit);
+function show(){
+  const s=slides[idx];
+  [...$('bars').children].forEach((b,i)=>b.className=i<=idx?'on':'');
+  $('sl').innerHTML=`<div class="sl" style="background:linear-gradient(160deg,${s.c[0]},${s.c[1]});${s.dark?'color:#10240f':''}"><div class="k">${s.k}</div><div class="b">${s.b}</div>${s.t?`<div class="t">${s.t}</div>`:''}${s.list?`<ul>${s.list.map(l=>`<li>${l}</li>`).join('')}</ul>`:''}<div class="c">${s.cap}</div>${s.last?'<button id="again">Try another chat</button>':''}</div>`;
+  fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+  if(s.last)$('again').onclick=e=>{e.stopPropagation();$('st').style.display='none';$('up').style.display='flex'};
+}
+const go=d=>{if(slides.length&&$('st').style.display==='block'){idx=Math.max(0,Math.min(slides.length-1,idx+d));show()}};
+$('h1').onclick=()=>go(-1);$('h2').onclick=()=>go(1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1)});
+</script>
+</body>
+</html>
